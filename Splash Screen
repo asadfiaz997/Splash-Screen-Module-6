@@ -1,0 +1,278 @@
+Splash.html
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Splash</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="splash">
+        <h1>My App</h1>
+        <p>Loading...</p>
+    </div>
+    <script>
+        setTimeout(() => {
+            window.location.href = 'index.html';
+        }, 2000);
+    </script>
+</body>
+</html>
+
+
+
+
+
+
+Firebase-config.js
+
+const firebaseConfig = {
+    apiKey: "asadfiaz_myapp4567",
+    authDomain: " myapp4567.firebaseapp.com",
+    projectId: " myapp4567",
+    storageBucket: "myapp-12345.appspot.com",
+    messagingSenderId: "987654321000",
+    appId: "1:987654321000:web:abc123def456"
+};
+
+firebase.initializeApp(firebaseConfig);
+
+style.css
+.splash {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    font-family: Arial, sans-serif;
+}
+
+/* Auth forms */
+#auth-container {
+    max-width: 400px;
+    margin: 50px auto;
+    padding: 20px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+}
+input {
+    width: 100%;
+    padding: 10px;
+    margin: 10px 0;
+    box-sizing: border-box;
+}
+button {
+    width: 100%;
+    padding: 10px;
+    background: #007bff;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+}
+button:hover { background: #0056b3; }
+
+/* Menu */
+#menu {
+    background: #333;
+    color: white;
+    padding: 10px;
+}
+#menu ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+}
+#menu li {
+    margin-right: 20px;
+}
+#menu a {
+    color: white;
+    text-decoration: none;
+}
+#menu a:hover { text-decoration: underline; }
+
+/* Table */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+th, td {
+    border: 1px solid #ddd;
+    padding: 8px;
+    text-align: left;
+}
+th { background-color: #f2f2f2; }
+
+
+
+app.js
+// Show signup form
+function showSignUp() {
+    document.getElementById('signin-form').style.display = 'none';
+    document.getElementById('signup-form').style.display = 'block';
+}
+function showSignIn() {
+    document.getElementById('signin-form').style.display = 'block';
+    document.getElementById('signup-form').style.display = 'none';
+}
+
+// Sign Up
+async function signUp() {
+    const email = document.getElementById('signup-email').value;
+    const password = document.getElementById('signup-password').value;
+    try {
+        const userCredential = await firebase.auth().createUserWithEmailAndPassword(email, password);
+        // Signed up -> show main app
+        showMainApp();
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+// Sign In
+async function signIn() {
+    const email = document.getElementById('signin-email').value;
+    const password = document.getElementById('signin-password').value;
+    try {
+        await firebase.auth().signInWithEmailAndPassword(email, password);
+        showMainApp();
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+// Sign Out
+function signOut() {
+    firebase.auth().signOut().then(() => {
+        showAuthContainer();
+    });
+}
+
+// Check auth state on load
+firebase.auth().onAuthStateChanged(user => {
+    if (user) {
+        showMainApp();
+        loadProfilePicture(); // optional
+        loadTableView(); // we'll fill this later
+    } else {
+        showAuthContainer();
+    }
+});
+
+function showMainApp() {
+    document.getElementById('auth-container').style.display = 'none';
+    document.getElementById('main-app').style.display = 'block';
+}
+function showAuthContainer() {
+    document.getElementById('auth-container').style.display = 'block';
+    document.getElementById('main-app').style.display = 'none';
+}
+
+function showHome() {
+    document.getElementById('content').innerHTML = '<h2>Welcome</h2><p>This is the home page.</p>';
+}
+function showProfile() {
+    document.getElementById('content').innerHTML = `
+        <h2>Profile</h2>
+        <img id="profile-pic" src="" width="100" height="100" style="border-radius:50%"><br>
+        <input type="file" id="upload-pic" accept="image/*">
+        <button onclick="uploadProfilePic()">Upload</button>
+    `;
+    loadProfilePicture(); // to display existing pic
+}
+function showTableView() {
+    document.getElementById('content').innerHTML = '<div id="table-container"></div>';
+    loadTableView();
+}
+
+async function loadTableView() {
+    const container = document.getElementById('table-container');
+    container.innerHTML = 'Loading...';
+    try {
+        const snapshot = await firebase.firestore().collection('items').get();
+        let html = '<table><tr><th>Name</th><th>Description</th><th>Price</th></tr>';
+        snapshot.forEach(doc => {
+            const data = doc.data();
+            html += `<tr>
+                <td>${data.name}</td>
+                <td>${data.description}</td>
+                <td>$${data.price}</td>
+            </tr>`;
+        });
+        html += '</table>';
+        container.innerHTML = html;
+    } catch (error) {
+        container.innerHTML = 'Error loading data: ' + error.message;
+    }
+}
+
+async function uploadProfilePic() {
+    const file = document.getElementById('upload-pic').files[0];
+    if (!file) return;
+    const user = firebase.auth().currentUser;
+    if (!user) return;
+
+    const storageRef = firebase.storage().ref(`profile_pics/${user.uid}`);
+    try {
+        await storageRef.put(file);
+        // Get download URL and save to user profile (Firestore)
+        const url = await storageRef.getDownloadURL();
+        await firebase.firestore().collection('users').doc(user.uid).set({ photoURL: url }, { merge: true });
+        alert('Upload successful!');
+        loadProfilePicture(); // refresh image
+    } catch (error) {
+        alert('Upload failed: ' + error.message);
+    }
+}
+
+async function loadProfilePicture() {
+    const user = firebase.auth().currentUser;
+    if (!user) return;
+    const doc = await firebase.firestore().collection('users').doc(user.uid).get();
+    if (doc.exists && doc.data().photoURL) {
+        document.getElementById('profile-pic').src = doc.data().photoURL;
+    } else {
+        // default placeholder
+        document.getElementById('profile-pic').src = 'https://via.placeholder.com/100';
+    }
+}
+
+
+
+
+Index.html
+<div id="auth-container">
+    <div id="signin-form">
+        <h2>Sign In</h2>
+        <input type="email" id="signin-email" placeholder="Email">
+        <input type="password" id="signin-password" placeholder="Password">
+        <button onclick="signIn()">Sign In</button>
+        <p>Don't have an account? <a href="#" onclick="showSignUp()">Sign Up</a></p>
+    </div>
+    <div id="signup-form" style="display:none;">
+        <h2>Sign Up</h2>
+        <input type="email" id="signup-email" placeholder="Email">
+        <input type="password" id="signup-password" placeholder="Password">
+        <button onclick="signUp()">Sign Up</button>
+        <p>Already have an account? <a href="#" onclick="showSignIn()">Sign In</a></p>
+    </div>
+</div>
+
+<div id="main-app" style="display:none;">
+    <div id="menu">...</div>
+    <div id="content">...</div>
+</div>
+
+<div id="menu">
+    <ul>
+        <li><a href="#" onclick="showHome()">Home</a></li>
+        <li><a href="#" onclick="showProfile()">Profile</a></li>
+        <li><a href="#" onclick="showTableView()">Table View</a></li>
+        <li><a href="#" onclick="signOut()">Sign Out</a></li>
+    </ul>
+</div>
+<div id="content">
+    <!-- Dynamic content will be injected here -->
+</div>
